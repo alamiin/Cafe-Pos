@@ -1,5 +1,6 @@
 package com.alamiin345.cafepos.ui.tests
 
+import android.os.Process
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,9 +33,11 @@ import java.time.format.DateTimeFormatter
 private val TIME = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm:ss").withZone(BUSINESS_ZONE)
 
 @Composable
-fun TestsScreen(server: FakeCafeServer, clock: TrustedClock, serverTime: ServerTime) {
+fun TestsScreen(server: FakeCafeServer, clock: TrustedClock, serverTime: ServerTime, onOnline: () -> Unit) {
     val scope = rememberCoroutineScope()
     val offline by server.offline.collectAsState()
+    val failUploads by server.failUploads.collectAsState()
+    val orders by server.orders.collectAsState()
     val now by produceState(clock.instant()) {
         while (true) {
             value = clock.instant()
@@ -61,10 +64,26 @@ fun TestsScreen(server: FakeCafeServer, clock: TrustedClock, serverTime: ServerT
             OtherButton("Same as the phone", Modifier.fillMaxWidth()) { setTime(Instant.now()) }
         }
         AppCard {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Server offline")
-                Switch(offline, { server.offline.value = it })
+            Toggle("Server offline", offline) {
+                server.offline.value = it
+                if (!it) onOnline()
+            }
+            Toggle("Every upload fails", failUploads) { server.failUploads.value = it }
+            OtherButton("Close the app after the next upload", Modifier.fillMaxWidth()) {
+                server.afterNextSave = { Process.killProcess(Process.myPid()) }
             }
         }
+        AppCard {
+            Text("Orders on the server: ${orders.size}", color = InkMuted)
+            orders.takeLast(10).forEach { AmountRow(it.receiptNo, it.number) }
+        }
+    }
+}
+
+@Composable
+private fun Toggle(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text(text)
+        Switch(on, onChange)
     }
 }

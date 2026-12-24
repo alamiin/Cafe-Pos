@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
@@ -18,7 +17,7 @@ import kotlin.time.Duration.Companion.seconds
 class Payments @Inject constructor(
     private val sales: SaleDao,
     private val terminal: CardTerminal,
-    private val clock: Clock,
+    private val clock: TrustedClock,
     private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(PaymentState())
@@ -52,7 +51,7 @@ class Payments @Inject constructor(
 
     suspend fun payCash(order: PricedOrder, receivedPoisha: Long): Boolean {
         if (_state.value.finishedSale != null) return false
-        val sale = sales.payCash(order, receivedPoisha, clock.instant()) ?: return false
+        val sale = sales.payCash(order, receivedPoisha, clock.instant(), clock.isEstimated) ?: return false
         _state.value = PaymentState(finishedSale = sale)
         return true
     }
@@ -70,7 +69,7 @@ class Payments @Inject constructor(
     private suspend fun settle(ref: String, result: CardResult) {
         while (true) {
             try {
-                sales.settleCard(ref, result, clock.instant())?.let { _state.value = it }
+                sales.settleCard(ref, result, clock.instant(), clock.isEstimated)?.let { _state.value = it }
                 return
             } catch (_: SQLException) {
                 delay(2.seconds)

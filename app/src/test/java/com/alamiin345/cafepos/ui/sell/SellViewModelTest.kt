@@ -13,6 +13,7 @@ import com.alamiin345.cafepos.data.FakeTerminal
 import com.alamiin345.cafepos.data.FakeTicks
 import com.alamiin345.cafepos.data.Payments
 import com.alamiin345.cafepos.data.TrustedClock
+import com.alamiin345.cafepos.data.clockAt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,9 +27,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.Clock
 import java.time.Instant
-import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SellViewModelTest {
@@ -36,7 +35,7 @@ class SellViewModelTest {
     private val sales = FakeSaleDao(dao)
     private val sell by lazy { startApp() }
 
-    private fun startApp() = Clock.fixed(Instant.parse("2026-11-20T03:00:00Z"), ZoneOffset.UTC).let { clock ->
+    private fun startApp() = clockAt(Instant.parse("2026-11-20T03:00:00Z")).let { clock ->
         SellViewModel(clock, dao, Payments(sales, FakeTerminal(), clock, CoroutineScope(UnconfinedTestDispatcher())))
     }
 

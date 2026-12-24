@@ -32,6 +32,8 @@ class TrustedClock(private val ticks: DeviceTicks, private val store: AnchorStor
     private val _status = MutableStateFlow(currentStatus())
     val status: StateFlow<TimeStatus> = _status.asStateFlow()
 
+    val isEstimated: Boolean get() = status.value == TimeStatus.ESTIMATED
+
     override fun instant(): Instant {
         val anchor = checkNotNull(anchor) { "The server has not been reached yet" }
         return Instant.ofEpochMilli(anchor.millisNow(ticks))

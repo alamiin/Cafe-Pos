@@ -1,5 +1,6 @@
 package com.alamiin345.cafepos.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
@@ -30,6 +31,8 @@ data class Payment(
     val changePoisha: Long get() = receivedPoisha - amountPoisha
 }
 
+enum class UploadState { WAITING, SYNCED, FAILED }
+
 @Entity(tableName = "sale", indices = [Index("receiptNo", unique = true), Index("businessDate")])
 data class Sale(
     @PrimaryKey val id: String,
@@ -38,6 +41,11 @@ data class Sale(
     val paidAt: Instant,
     val order: PricedOrder,
     val payments: List<Payment>,
+    @ColumnInfo(defaultValue = "0") val timeEstimated: Boolean = false,
+    @ColumnInfo(defaultValue = "WAITING") val upload: UploadState = UploadState.WAITING,
+    @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
+    val uploadError: String? = null,
+    val serverOrderNo: String? = null,
 )
 
 data class PaymentState(val checkout: Checkout? = null, val finishedSale: Sale? = null)
@@ -59,6 +67,21 @@ interface SaleDao {
     @Query("SELECT * FROM sale WHERE businessDate = :date ORDER BY paidAt DESC")
     fun observeOn(date: String): Flow<List<Sale>>
 
+    @Query("SELECT * FROM sale ORDER BY paidAt DESC")
+    fun observeAll(): Flow<List<Sale>>
+
+    @Query("SELECT id FROM sale WHERE upload = 'WAITING' ORDER BY rowid DESC LIMIT 1")
+    fun observeNewestWaiting(): Flow<String?>
+
+    @Query("SELECT * FROM sale WHERE upload = 'WAITING' ORDER BY rowid LIMIT 1")
+    suspend fun nextToUpload(): Sale?
+
+    @Query("UPDATE sale SET upload = :state, attempts = :attempts, uploadError = :error, serverOrderNo = :serverOrderNo WHERE id = :id")
+    suspend fun saveUpload(id: String, state: UploadState, attempts: Int, error: String?, serverOrderNo: String?)
+
+    @Query("UPDATE sale SET upload = 'WAITING', attempts = 0, uploadError = NULL WHERE id = :id AND upload = 'FAILED'")
+    suspend fun retryUpload(id: String)
+
     @Query("SELECT COUNT(*) FROM sale WHERE businessDate = :date")
     suspend fun countOn(date: String): Int
 
@@ -76,21 +99,21 @@ interface SaleDao {
     }
 
     @Transaction
-    suspend fun settleCard(ref: String, result: CardResult, at: Instant): PaymentState? {
+    suspend fun settleCard(ref: String, result: CardResult, at: Instant, estimated: Boolean = false): PaymentState? {
         val checkout = loadCheckout() ?: return null
         if (checkout.unsettled?.ref != ref) return null
 
         val settled = checkout.settle(ref, result)
         saveCheckout(settled)
         return if (settled.remainingPoisha > 0) PaymentState(checkout = settled)
-        else PaymentState(finishedSale = complete(settled, cash = null, at))
+        else PaymentState(finishedSale = complete(settled, cash = null, at, estimated))
     }
 
     @Transaction
-    suspend fun payCash(order: PricedOrder, receivedPoisha: Long, at: Instant): Sale? {
+    suspend fun payCash(order: PricedOrder, receivedPoisha: Long, at: Instant, estimated: Boolean = false): Sale? {
         val checkout = loadCheckout() ?: Checkout.of(order)
         if (checkout.unsettled != null || receivedPoisha < checkout.remainingPoisha) return null
-        return complete(checkout, Payment(PaymentType.CASH, checkout.remainingPoisha, receivedPoisha), at)
+        return complete(checkout, Payment(PaymentType.CASH, checkout.remainingPoisha, receivedPoisha), at, estimated)
     }
 
     @Transaction
@@ -100,14 +123,14 @@ interface SaleDao {
         return true
     }
 
-    private suspend fun complete(checkout: Checkout, cash: Payment?, at: Instant): Sale {
+    private suspend fun complete(checkout: Checkout, cash: Payment?, at: Instant, estimated: Boolean): Sale {
         val cards = checkout.approved.map { Payment(PaymentType.CARD, it.amountPoisha, cardRef = it.ref, authCode = it.authCode) }
         val payments = cards + listOfNotNull(cash)
         check(payments.sumOf { it.amountPoisha } == checkout.order.payablePoisha) { "Payments do not cover the order" }
 
         val date = at.businessDate().toString()
         val number = (countOn(date) + 1).toString().padStart(4, '0')
-        val sale = Sale(checkout.saleId, "$TILL-${date.replace("-", "")}-$number", date, at, checkout.order, payments)
+        val sale = Sale(checkout.saleId, "$TILL-${date.replace("-", "")}-$number", date, at, checkout.order, payments, estimated)
         insert(sale)
         clearCurrentOrder()
         clearCheckout()

@@ -6,29 +6,26 @@ import com.alamiin345.cafepos.core.catalog
 import com.alamiin345.cafepos.core.dhaka
 import com.alamiin345.cafepos.core.priceOrder
 import com.alamiin345.cafepos.server.FakeCafeServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
-import kotlin.random.Random
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TrustedClockTest {
     private val ticks = FakeTicks()
     private val store = FakeAnchorStore()
     private val clock = TrustedClock(ticks, store)
     private val noon = dhaka("2026-11-20T12:00:00")
 
-    private object NeverFails : Random() {
-        override fun nextBits(bitCount: Int) = 0
-        override fun nextLong(from: Long, until: Long) = from
-        override fun nextDouble() = 0.99
-    }
-
     @Test fun `TC-09 a wrong phone clock changes neither the price nor the date of the sale`() = runTest {
         var phone = dhaka("2026-11-19T09:00:00").toEpochMilli()
-        val server = FakeCafeServer(ticks, FakeAnchorStore(), phoneMillis = { phone }, NeverFails)
+        val server = FakeCafeServer(ticks, FakeAnchorStore(), FakeServerOrders(), phoneMillis = { phone }, NeverFails)
         server.setTime(dhaka("2026-11-20T15:30:00"))
         assertTrue(ServerTime(server, clock, ticks).refresh())
         phone = dhaka("2027-01-01T00:00:00").toEpochMilli()
@@ -42,7 +39,7 @@ class TrustedClockTest {
     }
 
     @Test fun `time is unknown until the server answers`() = runTest {
-        val server = FakeCafeServer(ticks, FakeAnchorStore(), random = NeverFails)
+        val server = FakeCafeServer(ticks, FakeAnchorStore(), FakeServerOrders(), random = NeverFails)
         server.offline.value = true
         assertFalse(ServerTime(server, clock, ticks).refresh())
         assertEquals(TimeStatus.UNKNOWN, clock.status.value)
@@ -81,7 +78,15 @@ class TrustedClockTest {
     }
 
     @Test fun `the fake server starts with the phone's time`() {
-        val server = FakeCafeServer(ticks, FakeAnchorStore(), phoneMillis = { 5_000 })
+        val server = FakeCafeServer(ticks, FakeAnchorStore(), FakeServerOrders(), phoneMillis = { 5_000 })
         assertEquals(Instant.ofEpochMilli(5_000), server.now())
+    }
+
+    @Test fun `a sale made on estimated time is marked`() = runTest {
+        store.save(ClockAnchor(noon.toEpochMilli(), 5_000, bootId = 0))
+        val payments = Payments(FakeSaleDao(), FakeTerminal(), TrustedClock(ticks, store), CoroutineScope(UnconfinedTestDispatcher()))
+        val order = priceOrder(listOf(OrderLine(Selection("croissant"), 1)), catalog, null, noon)
+        assertTrue(payments.payCash(order, order.payablePoisha))
+        assertEquals(true, payments.state.value.finishedSale?.timeEstimated)
     }
 }

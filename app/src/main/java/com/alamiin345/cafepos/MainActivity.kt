@@ -35,6 +35,7 @@ import com.alamiin345.cafepos.data.Checkout
 import com.alamiin345.cafepos.data.ServerTime
 import com.alamiin345.cafepos.data.TimeStatus
 import com.alamiin345.cafepos.data.TrustedClock
+import com.alamiin345.cafepos.data.UploadQueue
 import com.alamiin345.cafepos.data.summarise
 import com.alamiin345.cafepos.server.FakeCafeServer
 import com.alamiin345.cafepos.ui.AppTab
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var clock: TrustedClock
     @Inject lateinit var serverTime: ServerTime
     @Inject lateinit var server: FakeCafeServer
+    @Inject lateinit var uploads: UploadQueue
 
     private val sell: SellViewModel by viewModels()
     private val sales: SalesViewModel by viewModels()
@@ -72,6 +74,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val lightBars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = lightBars, navigationBarStyle = lightBars)
+        if (savedInstanceState == null) uploads.uploadNow()
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { serverTime.keepFresh() } }
         setContent {
             CafePosTheme {
@@ -117,7 +120,7 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     AppTab.SELL -> Sell(state)
-                    AppTab.TESTS -> TestsScreen(server, clock, serverTime)
+                    AppTab.TESTS -> TestsScreen(server, clock, serverTime, uploads::uploadNow)
                     else -> Sales(tab)
                 }
             }
@@ -131,7 +134,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Sales(tab: AppTab) {
         val state by sales.state.collectAsStateWithLifecycle()
-        if (tab == AppTab.ORDERS) OrdersScreen(state, sales::show, sales::showToday)
+        if (tab == AppTab.ORDERS) OrdersScreen(state.allSales, sales::retryUpload)
         else SummaryScreen(state.day, summarise(state.sales), sales::show, sales::showToday)
     }
 

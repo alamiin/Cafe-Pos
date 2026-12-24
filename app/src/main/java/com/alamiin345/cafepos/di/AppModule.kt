@@ -4,15 +4,18 @@ import android.content.Context
 import androidx.room.Room
 import com.alamiin345.cafepos.data.AndroidTicks
 import com.alamiin345.cafepos.data.CardTerminal
+import com.alamiin345.cafepos.data.Connection
 import com.alamiin345.cafepos.data.CurrentOrderDao
 import com.alamiin345.cafepos.data.DeviceTicks
 import com.alamiin345.cafepos.data.LegacyCardTerminalClient
+import com.alamiin345.cafepos.data.PhoneConnection
 import com.alamiin345.cafepos.data.PosDatabase
 import com.alamiin345.cafepos.data.PrefsAnchorStore
 import com.alamiin345.cafepos.data.SaleDao
 import com.alamiin345.cafepos.data.TrustedClock
 import com.alamiin345.cafepos.server.CafeApi
 import com.alamiin345.cafepos.server.FakeCafeServer
+import com.alamiin345.cafepos.server.PrefsServerOrderStore
 import com.devsstream.terminal.LegacyCardTerminal
 import dagger.Module
 import dagger.Provides
@@ -40,7 +43,13 @@ object AppModule {
 
     @Provides @Singleton
     fun fakeServer(@ApplicationContext context: Context, ticks: DeviceTicks): FakeCafeServer =
-        FakeCafeServer(ticks, PrefsAnchorStore(context, "fake_server_clock"))
+        FakeCafeServer(ticks, PrefsAnchorStore(context, "fake_server_clock"), PrefsServerOrderStore(context))
+
+    @Provides @Singleton
+    fun connection(@ApplicationContext context: Context, server: FakeCafeServer): Connection {
+        val phone = PhoneConnection(context)
+        return Connection { phone.isOnline() && !server.offline.value }
+    }
 
     @Provides
     fun api(server: FakeCafeServer): CafeApi = server

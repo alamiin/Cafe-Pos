@@ -15,8 +15,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Clock
-import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PaymentsTest {
@@ -31,7 +29,7 @@ class PaymentsTest {
     private val payments by lazy { startApp(terminal) }
 
     private fun startApp(terminal: CardTerminal) =
-        Payments(sales, terminal, Clock.fixed(time, ZoneOffset.UTC), CoroutineScope(UnconfinedTestDispatcher()))
+        Payments(sales, terminal, clockAt(time), CoroutineScope(UnconfinedTestDispatcher()))
 
     private val checkout get() = payments.state.value.checkout
     private val sale get() = payments.state.value.finishedSale
