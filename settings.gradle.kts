@@ -24,4 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Cafe Pos"
 include(":app")
+include(":core")
  
