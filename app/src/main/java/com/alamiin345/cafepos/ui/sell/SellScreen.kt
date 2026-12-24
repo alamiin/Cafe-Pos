@@ -18,12 +18,13 @@ import androidx.compose.ui.unit.dp
 import com.alamiin345.cafepos.core.Product
 import com.alamiin345.cafepos.ui.common.AmountRow
 import com.alamiin345.cafepos.ui.common.AppCard
+import com.alamiin345.cafepos.ui.common.MainButton
 import com.alamiin345.cafepos.ui.common.ScreenTitle
 import com.alamiin345.cafepos.ui.common.taka
 import com.alamiin345.cafepos.ui.theme.InkMuted
 
 @Composable
-fun SellScreen(state: SellState, onPick: (Product) -> Unit, modifier: Modifier = Modifier) {
+fun SellScreen(state: SellState, onPick: (Product) -> Unit, onViewOrder: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         LazyVerticalGrid(
             GridCells.Fixed(2), Modifier.weight(1f), contentPadding = PaddingValues(vertical = 16.dp),
@@ -37,7 +38,7 @@ fun SellScreen(state: SellState, onPick: (Product) -> Unit, modifier: Modifier =
                 items(products) { product -> ProductCard(product) { onPick(product) } }
             }
         }
-        OrderTotal(state)
+        OrderTotal(state, onViewOrder)
     }
 }
 
@@ -50,14 +51,15 @@ private fun ProductCard(product: Product, onClick: () -> Unit) {
 }
 
 @Composable
-private fun OrderTotal(state: SellState) {
+private fun OrderTotal(state: SellState, onViewOrder: () -> Unit) {
     val items = state.lines.sumOf { it.quantity }
     val label = when (items) {
         0 -> "Tap an item to start"
         1 -> "1 item"
         else -> "$items items"
     }
-    Column(Modifier.padding(vertical = 16.dp)) {
+    Column(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(12.dp)) {
         AmountRow(label, state.quote?.let { taka(it.payablePoisha) }.orEmpty(), style = MaterialTheme.typography.titleLarge)
+        MainButton("View order", enabled = items > 0, onClick = onViewOrder)
     }
 }

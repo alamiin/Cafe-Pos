@@ -17,7 +17,7 @@ private val lines = listOf(
 @Preview(name = "Empty order", showBackground = true, backgroundColor = 0xFFF3F6F4)
 @Composable
 private fun EmptyOrderPreview() = CafePosTheme {
-    SellScreen(SellState(catalog), onPick = {})
+    SellScreen(SellState(catalog), onPick = {}, onViewOrder = {})
 }
 
 @Preview(name = "With items", showBackground = true, backgroundColor = 0xFFF3F6F4)
@@ -25,5 +25,5 @@ private fun EmptyOrderPreview() = CafePosTheme {
 @Composable
 private fun WithItemsPreview() = CafePosTheme {
     val quote = priceOrder(lines, catalog, coupon = null, serverTime = dhaka("2026-11-20T09:00:00"))
-    SellScreen(SellState(catalog, lines, quote), onPick = {})
+    SellScreen(SellState(catalog, lines, quote), onPick = {}, onViewOrder = {})
 }

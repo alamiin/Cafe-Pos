@@ -7,12 +7,15 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.alamiin345.cafepos.ui.sell.ItemSheet
+import com.alamiin345.cafepos.ui.sell.OrderScreen
 import com.alamiin345.cafepos.ui.sell.SellScreen
 import com.alamiin345.cafepos.ui.sell.SellViewModel
 import com.alamiin345.cafepos.ui.theme.CafePosTheme
@@ -30,7 +33,13 @@ class MainActivity : ComponentActivity() {
             CafePosTheme {
                 Surface(Modifier.fillMaxSize()) {
                     val state by sell.state.collectAsStateWithLifecycle()
-                    SellScreen(state, sell::pick, Modifier.safeDrawingPadding())
+                    if (!state.loading) Box(Modifier.safeDrawingPadding()) {
+                        if (state.orderOpen) OrderScreen(state, sell::changeQuantity, sell::applyCoupon, sell::closeOrder)
+                        else SellScreen(state, sell::pick, sell::openOrder)
+                    }
+                    state.editor?.let {
+                        ItemSheet(it, state.catalog, onChange = sell::edit, onClose = sell::closeEditor, onAdd = sell::addToOrder)
+                    }
                 }
             }
         }
