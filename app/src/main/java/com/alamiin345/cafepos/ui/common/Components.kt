@@ -26,7 +26,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.alamiin345.cafepos.ui.theme.CafePosTheme
 import com.alamiin345.cafepos.ui.theme.Ink
 
 @Composable
@@ -71,5 +73,20 @@ fun Stepper(name: String, quantity: Int, onChange: (Int) -> Unit) {
         OutlinedIconButton({ onChange(-1) }, Modifier.semantics { contentDescription = "Remove one $name" }, quantity > 0) { Text("−") }
         Text("$quantity", Modifier.widthIn(min = 32.dp), textAlign = TextAlign.Center)
         OutlinedIconButton({ onChange(+1) }, Modifier.semantics { contentDescription = "Add one $name" }) { Text("+") }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFF3F6F4)
+@Composable
+private fun ComponentsPreview() = CafePosTheme {
+    ScreenColumn {
+        ScreenTitle("Current order") { OtherButton("Add items") {} }
+        AppCard {
+            AmountRow("Latte, Large", amount(82_000))
+            Stepper("Latte", quantity = 2) {}
+        }
+        AmountRow("Payable", taka(109_400))
+        MainButton("Take payment") {}
+        MainButton("Not ready", enabled = false) {}
     }
 }

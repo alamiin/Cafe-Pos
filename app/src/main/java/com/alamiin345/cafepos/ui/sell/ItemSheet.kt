@@ -17,29 +17,39 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.alamiin345.cafepos.core.Catalog
 import com.alamiin345.cafepos.core.ModifierGroup
 import com.alamiin345.cafepos.core.Selection
+import com.alamiin345.cafepos.core.catalog
+import com.alamiin345.cafepos.core.unitPrice
+import com.alamiin345.cafepos.core.validate
 import com.alamiin345.cafepos.ui.common.MainButton
 import com.alamiin345.cafepos.ui.common.ScreenTitle
 import com.alamiin345.cafepos.ui.common.Stepper
 import com.alamiin345.cafepos.ui.common.taka
+import com.alamiin345.cafepos.ui.theme.CafePosTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemSheet(editor: ItemEditor, catalog: Catalog, onChange: (Selection) -> Unit, onClose: () -> Unit, onAdd: () -> Unit) {
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            ScreenTitle(editor.product.name) { TextButton(onClose) { Text("Close") } }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                Sizes(editor, onChange)
-                catalog.groupsOf(editor.product).forEach { Options(it, editor.selection, onChange) }
-            }
-            Text(editor.violations.joinToString("\n") { it.message }, color = MaterialTheme.colorScheme.error, minLines = 2)
-            val price = editor.pricePoisha?.let { ", ${taka(it)}" }.orEmpty()
-            MainButton("Add to order$price", enabled = editor.violations.isEmpty(), onClick = onAdd)
+        ItemContent(editor, catalog, onChange, onClose, onAdd)
+    }
+}
+
+@Composable
+private fun ItemContent(editor: ItemEditor, catalog: Catalog, onChange: (Selection) -> Unit, onClose: () -> Unit, onAdd: () -> Unit) {
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+        ScreenTitle(editor.product.name) { TextButton(onClose) { Text("Close") } }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+            Sizes(editor, onChange)
+            catalog.groupsOf(editor.product).forEach { Options(it, editor.selection, onChange) }
         }
+        Text(editor.violations.joinToString("\n") { it.message }, color = MaterialTheme.colorScheme.error, minLines = 2)
+        val price = editor.pricePoisha?.let { ", ${taka(it)}" }.orEmpty()
+        MainButton("Add to order$price", enabled = editor.violations.isEmpty(), onClick = onAdd)
     }
 }
 
@@ -96,3 +106,18 @@ private fun limitText(group: ModifierGroup): String = when {
     group.maxPerOption != null -> "up to ${group.maxPerOption} of each"
     else -> "optional"
 }
+
+@Composable
+private fun ItemPreview(selection: Selection) = CafePosTheme {
+    val product = catalog.product(selection.productId)!!
+    val editor = ItemEditor(product, selection, unitPrice(selection, catalog), validate(selection, product, catalog))
+    ItemContent(editor, catalog, onChange = {}, onClose = {}, onAdd = {})
+}
+
+@Preview(name = "Ready to add", showBackground = true, backgroundColor = 0xFFF3F6F4)
+@Composable
+private fun ItemReadyPreview() = ItemPreview(Selection("latte", "large", mapOf("oat" to 1, "extra-shot" to 1)))
+
+@Preview(name = "With problems", showBackground = true, backgroundColor = 0xFFF3F6F4)
+@Composable
+private fun ItemProblemsPreview() = ItemPreview(Selection("latte", options = mapOf("hazelnut" to 1)))

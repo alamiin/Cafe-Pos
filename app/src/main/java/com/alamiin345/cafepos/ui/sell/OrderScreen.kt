@@ -3,6 +3,7 @@ package com.alamiin345.cafepos.ui.sell
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -17,22 +18,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.alamiin345.cafepos.core.OrderLine
 import com.alamiin345.cafepos.core.PricedLine
+import com.alamiin345.cafepos.core.Selection
+import com.alamiin345.cafepos.core.catalog
+import com.alamiin345.cafepos.core.dhaka
+import com.alamiin345.cafepos.core.priceOrder
 import com.alamiin345.cafepos.ui.common.AmountRow
 import com.alamiin345.cafepos.ui.common.AppCard
 import com.alamiin345.cafepos.ui.common.Bill
+import com.alamiin345.cafepos.ui.common.MainButton
 import com.alamiin345.cafepos.ui.common.ScreenColumn
 import com.alamiin345.cafepos.ui.common.ScreenTitle
 import com.alamiin345.cafepos.ui.common.Stepper
 import com.alamiin345.cafepos.ui.common.amount
 import com.alamiin345.cafepos.ui.common.optionsText
+import com.alamiin345.cafepos.ui.theme.CafePosTheme
 import com.alamiin345.cafepos.ui.theme.InkMuted
 
 @Composable
-fun OrderScreen(state: SellState, onQuantity: (line: Int, delta: Int) -> Unit, onCoupon: (String) -> Unit, onBack: () -> Unit) {
+fun OrderScreen(state: SellState, onQuantity: (line: Int, delta: Int) -> Unit, onCoupon: (String) -> Unit, onPay: () -> Unit, onBack: () -> Unit) {
     val order = state.quote ?: return
     BackHandler(onBack = onBack)
-    ScreenColumn {
+    ScreenColumn(bottom = { MainButton("Take payment", Modifier.padding(16.dp), onClick = onPay) }) {
         ScreenTitle("Current order") { TextButton(onBack) { Text("Add items") } }
         AppCard {
             order.lines.forEachIndexed { index, line ->
@@ -75,3 +85,15 @@ private fun CouponField(applied: String, onApply: (String) -> Unit) {
 }
 
 private fun percentText(basisPoints: Int): String = (basisPoints / 100.0).toString().removeSuffix(".0") + "%"
+
+@Preview(showBackground = true, backgroundColor = 0xFFF3F6F4)
+@Composable
+private fun OrderScreenPreview() = CafePosTheme {
+    val lines = listOf(
+        OrderLine(Selection("latte", "large", mapOf("oat" to 1, "extra-shot" to 1, "vanilla" to 1)), 2),
+        OrderLine(Selection("croissant"), 2),
+        OrderLine(Selection("brownie"), 2),
+    )
+    val quote = priceOrder(lines, catalog, "DEVS10", dhaka("2026-11-20T15:30:00"))
+    OrderScreen(SellState(catalog, lines, quote, coupon = "DEVS10"), { _, _ -> }, {}, {}, {})
+}

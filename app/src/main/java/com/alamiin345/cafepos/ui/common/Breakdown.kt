@@ -11,11 +11,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.alamiin345.cafepos.core.CouponStatus
 import com.alamiin345.cafepos.core.Money
+import com.alamiin345.cafepos.core.OrderLine
 import com.alamiin345.cafepos.core.PricedLine
 import com.alamiin345.cafepos.core.PricedOrder
+import com.alamiin345.cafepos.core.Selection
+import com.alamiin345.cafepos.core.catalog
+import com.alamiin345.cafepos.core.dhaka
+import com.alamiin345.cafepos.core.priceOrder
+import com.alamiin345.cafepos.ui.theme.CafePosTheme
 
 @Composable
 fun Bill(order: PricedOrder, vatLabel: String = "VAT") {
@@ -54,3 +61,21 @@ fun taka(poisha: Long): String = "৳ " + amount(poisha).removeSuffix(".00")
 
 fun PricedLine.optionsText(): String =
     options.joinToString(", ") { it.name + if (it.quantity > 1) " x${it.quantity}" else "" }
+
+@Composable
+private fun BillCard(coupon: String, time: String) = CafePosTheme {
+    val lines = listOf(OrderLine(Selection("latte", "large", mapOf("oat" to 1)), 2), OrderLine(Selection("croissant"), 3))
+    AppCard { Bill(priceOrder(lines, catalog, coupon, dhaka(time)), vatLabel = "VAT 5%") }
+}
+
+@Preview(name = "Happy hour with coupon", showBackground = true, backgroundColor = 0xFFF3F6F4)
+@Composable
+private fun CouponAppliedPreview() = BillCard("DEVS10", "2026-11-20T15:30:00")
+
+@Preview(name = "Expired coupon", showBackground = true, backgroundColor = 0xFFF3F6F4)
+@Composable
+private fun CouponExpiredPreview() = BillCard("DEVS10", "2026-12-01T09:00:00")
+
+@Preview(name = "Unknown coupon", showBackground = true, backgroundColor = 0xFFF3F6F4)
+@Composable
+private fun CouponUnknownPreview() = BillCard("NOPE", "2026-11-20T09:00:00")
