@@ -7,11 +7,14 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
 val BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Dhaka")
+
+fun dhaka(text: String): Instant = LocalDateTime.parse(text).atZone(BUSINESS_ZONE).toInstant()
 
 fun Instant.businessDate(): LocalDate = atZone(BUSINESS_ZONE).toLocalDate()
 fun Instant.businessTime(): LocalTime = atZone(BUSINESS_ZONE).toLocalTime()

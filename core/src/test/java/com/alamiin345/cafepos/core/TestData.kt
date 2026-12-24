@@ -1,10 +1,5 @@
 package com.alamiin345.cafepos.core
 
-import java.time.Instant
-import java.time.LocalDateTime
-
-fun dhaka(text: String): Instant = LocalDateTime.parse(text).atZone(BUSINESS_ZONE).toInstant()
-
 fun select(product: String, size: String? = null, vararg options: Pair<String, Int>) =
     Selection(product, size, options.toMap())
 
